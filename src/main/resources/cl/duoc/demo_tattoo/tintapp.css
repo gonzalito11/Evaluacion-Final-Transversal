@@ -1,0 +1,92 @@
+.root {
+    -fx-background-color: #121212;
+    -fx-text-fill: #E5E5E5;
+    -fx-font-family: "System";
+}
+
+.label {
+    -fx-text-fill: #E5E5E5;
+}
+
+.title-label {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.panel-surface {
+    -fx-background-color: #1E1E1E;
+    -fx-border-color: #353535;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+
+.text-field, .combo-box, .date-picker {
+    -fx-background-color: #1E1E1E;
+    -fx-text-fill: #FFFFFF;
+    -fx-prompt-text-fill: #9A9A9A;
+    -fx-border-color: #353535;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.check-box {
+    -fx-text-fill: #E5E5E5;
+}
+
+.button {
+    -fx-background-color: #353535;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #353535;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.button-primary {
+    -fx-background-color: #BA5149;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #BA5149;
+    -fx-font-weight: bold;
+}
+
+.scroll-pane,
+.scroll-pane > .viewport {
+    -fx-background-color: #121212;
+    -fx-background: #121212;
+}
+
+.table-view {
+    -fx-background-color: #1E1E1E;
+    -fx-control-inner-background: #1E1E1E;
+    -fx-table-cell-border-color: #353535;
+    -fx-border-color: #353535;
+}
+
+.table-view .column-header-background,
+.table-view .column-header,
+.table-view .column-header .filler,
+.table-view .filler {
+    -fx-background-color: #BA5149;
+    -fx-border-color: transparent #9A3E37 transparent transparent;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell {
+    -fx-background-color: #1E1E1E;
+    -fx-text-fill: #E5E5E5;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #181818;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #BA5149;
+    -fx-text-fill: #FFFFFF;
+}
