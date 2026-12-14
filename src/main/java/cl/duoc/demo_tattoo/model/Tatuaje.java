@@ -1,32 +1,26 @@
 package cl.duoc.demo_tattoo.model;
-
 import java.time.LocalDate;
 import java.util.Objects;
 
 public abstract class Tatuaje implements Cotizable {
-
     public static final int COTIZADO = 0;
     public static final int AGENDADO = 1;
     public static final int EN_PROCESO = 2;
     public static final int FINALIZADO = 3;
     public static final int CANCELADO = 4;
-
     private final String idTatuaje;
     private Cliente cliente;
     private String descripcion;
     private String zonaCorporal;
     private LocalDate fechaRegistro;
-
     private String tamano;
     private int recargoTamano;
     private boolean conColor;
     private int recargoColor;
-
     private int cantidadSesionesEstimadas;
     private int cantidadSesionesRealizadas;
     private int recargoSesionesAdicionales;
     private boolean necesitaOtraSesion;
-
     private int estado;
 
     protected Tatuaje(String idTatuaje, Cliente cliente,
@@ -38,14 +32,11 @@ public abstract class Tatuaje implements Cotizable {
                       int cantidadSesionesRealizadas,
                       int recargoSesionesAdicionales,
                       boolean necesitaOtraSesion) {
-
         if (idTatuaje == null || !idTatuaje.trim().matches("[0-9]+")) {
             throw new IllegalArgumentException(
                     "El ID del tatuaje debe contener solo números (ejemplo: 101).");
         }
-
         this.idTatuaje = idTatuaje.trim();
-
         setCliente(cliente);
         setDescripcion(descripcion);
         setZonaCorporal(zonaCorporal);
@@ -58,7 +49,6 @@ public abstract class Tatuaje implements Cotizable {
         setCantidadSesionesRealizadas(cantidadSesionesRealizadas);
         setRecargoSesionesAdicionales(recargoSesionesAdicionales);
         setNecesitaOtraSesion(necesitaOtraSesion);
-
         this.estado = COTIZADO;
     }
 
@@ -71,7 +61,6 @@ public abstract class Tatuaje implements Cotizable {
     }
 
     public void setCliente(Cliente cliente) {
-
         if (cliente == null) {
             throw new IllegalArgumentException(
                     "Debe asociar un cliente al tatuaje.");
@@ -103,14 +92,11 @@ public abstract class Tatuaje implements Cotizable {
     }
 
     public void setFechaRegistro(LocalDate fechaRegistro) {
-
         if (fechaRegistro == null ||
                 fechaRegistro.isAfter(LocalDate.now())) {
-
             throw new IllegalArgumentException(
                     "La fecha de registro no puede ser futura ni estar vacía.");
         }
-
         this.fechaRegistro = fechaRegistro;
     }
 
@@ -119,15 +105,12 @@ public abstract class Tatuaje implements Cotizable {
     }
 
     public void setTamano(String tamano) {
-
         if (!"Pequeño".equals(tamano) &&
                 !"Mediano".equals(tamano) &&
                 !"Grande".equals(tamano)) {
-
             throw new IllegalArgumentException(
                     "Debe seleccionar un tamaño válido.");
         }
-
         this.tamano = tamano;
     }
 
@@ -145,9 +128,7 @@ public abstract class Tatuaje implements Cotizable {
     }
 
     public void setConColor(boolean conColor) {
-
         this.conColor = conColor;
-
         if (!conColor) {
             this.recargoColor = 0;
         }
@@ -161,7 +142,6 @@ public abstract class Tatuaje implements Cotizable {
 
         validarMonto(recargoColor,
                 "El recargo por color no puede ser negativo.");
-
         if (conColor) {
             this.recargoColor = recargoColor;
         } else {
@@ -175,12 +155,10 @@ public abstract class Tatuaje implements Cotizable {
 
     public void setCantidadSesionesEstimadas(
             int cantidadSesionesEstimadas) {
-
         if (cantidadSesionesEstimadas < 1) {
             throw new IllegalArgumentException(
                     "Las sesiones estimadas deben ser al menos 1.");
         }
-
         this.cantidadSesionesEstimadas = cantidadSesionesEstimadas;
     }
 
@@ -190,13 +168,8 @@ public abstract class Tatuaje implements Cotizable {
 
     public void setCantidadSesionesRealizadas(
             int cantidadSesionesRealizadas) {
-
-        if (cantidadSesionesRealizadas < 0) {
-            throw new IllegalArgumentException(
-                    "Las sesiones realizadas no pueden ser negativas.");
-        }
-
-        this.cantidadSesionesRealizadas = cantidadSesionesRealizadas;
+        this.cantidadSesionesRealizadas = validarMonto(cantidadSesionesRealizadas,
+                "Las sesiones realizadas no pueden ser negativas.");
     }
 
     public int getRecargoSesionesAdicionales() {
@@ -205,7 +178,6 @@ public abstract class Tatuaje implements Cotizable {
 
     public void setRecargoSesionesAdicionales(
             int recargoSesionesAdicionales) {
-
         this.recargoSesionesAdicionales = validarMonto(
                 recargoSesionesAdicionales,
                 "El recargo por sesiones no puede ser negativo.");
@@ -220,11 +192,9 @@ public abstract class Tatuaje implements Cotizable {
     }
 
     public String getTextoProximaSesion() {
-
         if (necesitaOtraSesion) {
             return "Sí";
         }
-
         return "No";
     }
 
@@ -233,17 +203,14 @@ public abstract class Tatuaje implements Cotizable {
     }
 
     public void setEstado(int estado) {
-
         if (estado < COTIZADO || estado > CANCELADO) {
             throw new IllegalArgumentException(
                     "El estado seleccionado no es válido.");
         }
-
         if (esEstadoFinal() && this.estado != estado) {
             throw new IllegalArgumentException(
                     "No se puede cambiar un estado terminal.");
         }
-
         this.estado = estado;
     }
 
@@ -252,63 +219,55 @@ public abstract class Tatuaje implements Cotizable {
     }
 
     public String getNombreEstado() {
-
         switch (estado) {
-
             case COTIZADO:
                 return "Cotizado";
-
             case AGENDADO:
                 return "Agendado";
-
             case EN_PROCESO:
                 return "En proceso";
-
             case FINALIZADO:
                 return "Finalizado";
-
             case CANCELADO:
                 return "Cancelado";
-
             default:
                 return "Desconocido";
         }
     }
 
     public int calcularRecargosComunes() {
-
-        return recargoTamano
-                + recargoColor
-                + recargoSesionesAdicionales;
+        return calcularRecargosComunes(recargoTamano, recargoColor, recargoSesionesAdicionales);
     }
 
     public abstract int getPrecioBase();
-
     public abstract String getTipoTatuaje();
-
     public abstract int calcularRecargoEspecifico();
 
-    public abstract String getNombreRecargoEspecifico();
-
     @Override
-    public abstract int calcularPrecio();
+    public int calcularPrecio() {
+        return calcularPrecio(getPrecioBase(), calcularRecargosComunes(), calcularRecargoEspecifico());
+    }
+
+    public static int calcularRecargosComunes(int tamano, int color, int sesiones) {
+        return tamano + color + sesiones;
+    }
+
+    public static int calcularPrecio(int base, int recargosComunes, int recargoEspecifico) {
+        return base + recargosComunes + recargoEspecifico;
+    }
 
     protected String validarTextoNoVacio(
             String texto, String mensaje) {
-
         if (texto == null || texto.isBlank()) {
             throw new IllegalArgumentException(mensaje);
         }
-
         return texto.trim();
     }
 
     protected int validarMonto(int monto, String mensaje) {
-
         if (monto < 0) {
             throw new IllegalArgumentException(mensaje);
         }
-
         return monto;
     }
 
@@ -322,17 +281,13 @@ public abstract class Tatuaje implements Cotizable {
 
     @Override
     public boolean equals(Object objeto) {
-
         if (this == objeto) {
             return true;
         }
-
         if (!(objeto instanceof Tatuaje)) {
             return false;
         }
-
         Tatuaje tatuaje = (Tatuaje) objeto;
-
         return idTatuaje.equals(tatuaje.getIdTatuaje());
     }
 

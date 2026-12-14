@@ -128,24 +128,8 @@ public class TatuajeCoverUp extends Tatuaje {
 
     @Override
     public int calcularRecargoEspecifico() {
-
-        if (requiereAclaradoPrevio) {
-            return precioAclaradoPrevio;
-        }
-
-        return 0;
+        return precioAclaradoPrevio;
     }
 
-    @Override
-    public String getNombreRecargoEspecifico() {
-        return "Aclarado previo";
-    }
 
-    @Override
-    public int calcularPrecio() {
-
-        return PRECIO_BASE_COVER
-                + calcularRecargosComunes()
-                + calcularRecargoEspecifico();
-    }
 }

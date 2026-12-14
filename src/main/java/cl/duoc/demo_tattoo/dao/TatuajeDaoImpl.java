@@ -44,7 +44,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 fecha_registro = ?, tamano = ?, recargo_tamano = ?, con_color = ?,
                 recargo_color = ?, sesiones_estimadas = ?, sesiones_realizadas = ?,
                 recargo_sesiones = ?, necesita_otra_sesion = ?, estado = ?
-            WHERE id_tatuaje = ?
+            WHERE id_tatuaje = ? AND estado NOT IN (3, 4)
             """;
 
     private static final String SQL_INSERT_REALISTA = """
@@ -108,28 +108,17 @@ public class TatuajeDaoImpl implements TatuajeDao {
             ORDER BY t.fecha_registro DESC, CAST(t.id_tatuaje AS UNSIGNED) ASC
             """;
 
-    private static final String SQL_UPDATE_ESTADO = """
-            UPDATE tatuaje
-            SET estado = ?
-            WHERE id_tatuaje = ?
-            """;
-
     private static final String SQL_DELETE_TATUAJE = """
             DELETE FROM tatuaje
-            WHERE id_tatuaje = ?
+            WHERE id_tatuaje = ? AND estado NOT IN (3, 4)
             """;
 
     @Override
     public List<Tatuaje> listarTodos() throws PersistenciaException {
         List<Tatuaje> lista = new ArrayList<>();
-        Connection conn = null;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-
-        try {
-            conn = ConexionBD.obtenerConexion();
-            ps = conn.prepareStatement(SQL_SELECT_ALL);
-            rs = ps.executeQuery();
+        try (Connection conn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = conn.prepareStatement(SQL_SELECT_ALL);
+             ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 lista.add(mapearTatuaje(rs));
@@ -137,8 +126,6 @@ public class TatuajeDaoImpl implements TatuajeDao {
             return lista;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo consultar tatuajes.", e);
-        } finally {
-            ConexionBD.cerrar(rs, ps, conn);
         }
     }
 
@@ -161,20 +148,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
 
             psTatuaje = conn.prepareStatement(SQL_INSERT_TATUAJE);
             psTatuaje.setString(1, tatuaje.getIdTatuaje());
-            psTatuaje.setString(2, cliente.getRut());
-            psTatuaje.setString(3, resolverTipoSql(tatuaje));
-            psTatuaje.setString(4, tatuaje.getDescripcion());
-            psTatuaje.setString(5, tatuaje.getZonaCorporal());
-            psTatuaje.setDate(6, Date.valueOf(tatuaje.getFechaRegistro()));
-            psTatuaje.setString(7, tatuaje.getTamano());
-            psTatuaje.setInt(8, tatuaje.getRecargoTamano());
-            psTatuaje.setBoolean(9, tatuaje.isConColor());
-            psTatuaje.setInt(10, tatuaje.getRecargoColor());
-            psTatuaje.setInt(11, tatuaje.getCantidadSesionesEstimadas());
-            psTatuaje.setInt(12, tatuaje.getCantidadSesionesRealizadas());
-            psTatuaje.setInt(13, tatuaje.getRecargoSesionesAdicionales());
-            psTatuaje.setBoolean(14, tatuaje.isNecesitaOtraSesion());
-            psTatuaje.setInt(15, tatuaje.getEstado());
+            asignarDatosTatuaje(psTatuaje, tatuaje, 2);
 
             if (psTatuaje.executeUpdate() <= 0) {
                 conn.rollback();
@@ -184,22 +158,15 @@ public class TatuajeDaoImpl implements TatuajeDao {
             if (tatuaje instanceof TatuajeRealista realista) {
                 psSubtipo = conn.prepareStatement(SQL_INSERT_REALISTA);
                 psSubtipo.setString(1, realista.getIdTatuaje());
-                psSubtipo.setInt(2, realista.getNivelRealismo());
-                psSubtipo.setString(3, realista.getTipoReferencia());
-                psSubtipo.setInt(4, realista.getRecargoRealismo());
+                asignarDatosRealista(psSubtipo, realista, 2);
             } else if (tatuaje instanceof TatuajeCaricatura caricatura) {
                 psSubtipo = conn.prepareStatement(SQL_INSERT_CARICATURA);
                 psSubtipo.setString(1, caricatura.getIdTatuaje());
-                psSubtipo.setBoolean(2, caricatura.isDisenoPersonalizado());
-                psSubtipo.setString(3, caricatura.getEstiloCaricatura());
-                psSubtipo.setInt(4, caricatura.getRecargoDisenoPersonalizado());
+                asignarDatosCaricatura(psSubtipo, caricatura, 2);
             } else if (tatuaje instanceof TatuajeCoverUp coverUp) {
                 psSubtipo = conn.prepareStatement(SQL_INSERT_COVER_UP);
                 psSubtipo.setString(1, coverUp.getIdTatuaje());
-                psSubtipo.setString(2, coverUp.getTatuajePorCubrir());
-                psSubtipo.setBoolean(3, coverUp.isRequiereAclaradoPrevio());
-                psSubtipo.setInt(4, coverUp.getPrecioAclaradoPrevio());
-                psSubtipo.setInt(5, coverUp.getNivelDificultadCobertura());
+                asignarDatosCoverUp(psSubtipo, coverUp, 2);
             }
 
             if (psSubtipo != null && psSubtipo.executeUpdate() <= 0) {
@@ -223,13 +190,16 @@ public class TatuajeDaoImpl implements TatuajeDao {
             }
             throw new PersistenciaException(
                     "No se pudo registrar el tatuaje: " + e.getMessage(), e);
-        } finally {
+        } catch (RuntimeException e) {
             if (conn != null) {
                 try {
-                    conn.setAutoCommit(true);
-                } catch (SQLException ignored) {
+                    conn.rollback();
+                } catch (SQLException errorRollback) {
+                    e.addSuppressed(errorRollback);
                 }
             }
+            throw e;
+        } finally {
             ConexionBD.cerrar(psSubtipo, psTatuaje, conn);
         }
     }
@@ -252,20 +222,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
             guardarCliente(conn, cliente);
 
             psTatuaje = conn.prepareStatement(SQL_UPDATE_TATUAJE);
-            psTatuaje.setString(1, cliente.getRut());
-            psTatuaje.setString(2, resolverTipoSql(tatuaje));
-            psTatuaje.setString(3, tatuaje.getDescripcion());
-            psTatuaje.setString(4, tatuaje.getZonaCorporal());
-            psTatuaje.setDate(5, Date.valueOf(tatuaje.getFechaRegistro()));
-            psTatuaje.setString(6, tatuaje.getTamano());
-            psTatuaje.setInt(7, tatuaje.getRecargoTamano());
-            psTatuaje.setBoolean(8, tatuaje.isConColor());
-            psTatuaje.setInt(9, tatuaje.getRecargoColor());
-            psTatuaje.setInt(10, tatuaje.getCantidadSesionesEstimadas());
-            psTatuaje.setInt(11, tatuaje.getCantidadSesionesRealizadas());
-            psTatuaje.setInt(12, tatuaje.getRecargoSesionesAdicionales());
-            psTatuaje.setBoolean(13, tatuaje.isNecesitaOtraSesion());
-            psTatuaje.setInt(14, tatuaje.getEstado());
+            asignarDatosTatuaje(psTatuaje, tatuaje, 1);
             psTatuaje.setString(15, tatuaje.getIdTatuaje());
 
             if (psTatuaje.executeUpdate() <= 0) {
@@ -277,17 +234,13 @@ public class TatuajeDaoImpl implements TatuajeDao {
 
             if (tatuaje instanceof TatuajeRealista realista) {
                 psSubtipo = conn.prepareStatement(SQL_UPDATE_REALISTA);
-                psSubtipo.setInt(1, realista.getNivelRealismo());
-                psSubtipo.setString(2, realista.getTipoReferencia());
-                psSubtipo.setInt(3, realista.getRecargoRealismo());
+                asignarDatosRealista(psSubtipo, realista, 1);
                 psSubtipo.setString(4, realista.getIdTatuaje());
                 if (psSubtipo.executeUpdate() <= 0) {
                     ConexionBD.cerrar(psSubtipo);
                     psSubtipo = conn.prepareStatement(SQL_INSERT_REALISTA);
                     psSubtipo.setString(1, realista.getIdTatuaje());
-                    psSubtipo.setInt(2, realista.getNivelRealismo());
-                    psSubtipo.setString(3, realista.getTipoReferencia());
-                    psSubtipo.setInt(4, realista.getRecargoRealismo());
+                    asignarDatosRealista(psSubtipo, realista, 2);
                     if (psSubtipo.executeUpdate() <= 0) {
                         conn.rollback();
                         return false;
@@ -295,17 +248,13 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 }
             } else if (tatuaje instanceof TatuajeCaricatura caricatura) {
                 psSubtipo = conn.prepareStatement(SQL_UPDATE_CARICATURA);
-                psSubtipo.setBoolean(1, caricatura.isDisenoPersonalizado());
-                psSubtipo.setString(2, caricatura.getEstiloCaricatura());
-                psSubtipo.setInt(3, caricatura.getRecargoDisenoPersonalizado());
+                asignarDatosCaricatura(psSubtipo, caricatura, 1);
                 psSubtipo.setString(4, caricatura.getIdTatuaje());
                 if (psSubtipo.executeUpdate() <= 0) {
                     ConexionBD.cerrar(psSubtipo);
                     psSubtipo = conn.prepareStatement(SQL_INSERT_CARICATURA);
                     psSubtipo.setString(1, caricatura.getIdTatuaje());
-                    psSubtipo.setBoolean(2, caricatura.isDisenoPersonalizado());
-                    psSubtipo.setString(3, caricatura.getEstiloCaricatura());
-                    psSubtipo.setInt(4, caricatura.getRecargoDisenoPersonalizado());
+                    asignarDatosCaricatura(psSubtipo, caricatura, 2);
                     if (psSubtipo.executeUpdate() <= 0) {
                         conn.rollback();
                         return false;
@@ -313,19 +262,13 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 }
             } else if (tatuaje instanceof TatuajeCoverUp coverUp) {
                 psSubtipo = conn.prepareStatement(SQL_UPDATE_COVER_UP);
-                psSubtipo.setString(1, coverUp.getTatuajePorCubrir());
-                psSubtipo.setBoolean(2, coverUp.isRequiereAclaradoPrevio());
-                psSubtipo.setInt(3, coverUp.getPrecioAclaradoPrevio());
-                psSubtipo.setInt(4, coverUp.getNivelDificultadCobertura());
+                asignarDatosCoverUp(psSubtipo, coverUp, 1);
                 psSubtipo.setString(5, coverUp.getIdTatuaje());
                 if (psSubtipo.executeUpdate() <= 0) {
                     ConexionBD.cerrar(psSubtipo);
                     psSubtipo = conn.prepareStatement(SQL_INSERT_COVER_UP);
                     psSubtipo.setString(1, coverUp.getIdTatuaje());
-                    psSubtipo.setString(2, coverUp.getTatuajePorCubrir());
-                    psSubtipo.setBoolean(3, coverUp.isRequiereAclaradoPrevio());
-                    psSubtipo.setInt(4, coverUp.getPrecioAclaradoPrevio());
-                    psSubtipo.setInt(5, coverUp.getNivelDificultadCobertura());
+                    asignarDatosCoverUp(psSubtipo, coverUp, 2);
                     if (psSubtipo.executeUpdate() <= 0) {
                         conn.rollback();
                         return false;
@@ -343,14 +286,60 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 }
             }
             throw new PersistenciaException("No se pudo actualizar el tatuaje.", e);
-        } finally {
+        } catch (RuntimeException e) {
             if (conn != null) {
                 try {
-                    conn.setAutoCommit(true);
-                } catch (SQLException ignored) {
+                    conn.rollback();
+                } catch (SQLException errorRollback) {
+                    e.addSuppressed(errorRollback);
                 }
             }
+            throw e;
+        } finally {
             ConexionBD.cerrar(psSubtipo, psTatuaje, conn);
+        }
+    }
+
+    private void asignarDatosTatuaje(PreparedStatement ps, Tatuaje tatuaje, int inicio) throws SQLException {
+        ps.setString(inicio + 0, tatuaje.getCliente().getRut());
+        ps.setString(inicio + 1, resolverTipoSql(tatuaje));
+        ps.setString(inicio + 2, tatuaje.getDescripcion());
+        ps.setString(inicio + 3, tatuaje.getZonaCorporal());
+        ps.setDate(inicio + 4, Date.valueOf(tatuaje.getFechaRegistro()));
+        ps.setString(inicio + 5, tatuaje.getTamano());
+        ps.setInt(inicio + 6, tatuaje.getRecargoTamano());
+        ps.setBoolean(inicio + 7, tatuaje.isConColor());
+        ps.setInt(inicio + 8, tatuaje.getRecargoColor());
+        ps.setInt(inicio + 9, tatuaje.getCantidadSesionesEstimadas());
+        ps.setInt(inicio + 10, tatuaje.getCantidadSesionesRealizadas());
+        ps.setInt(inicio + 11, tatuaje.getRecargoSesionesAdicionales());
+        ps.setBoolean(inicio + 12, tatuaje.isNecesitaOtraSesion());
+        ps.setInt(inicio + 13, tatuaje.getEstado());
+    }
+
+    private void asignarDatosRealista(PreparedStatement ps, TatuajeRealista realista, int inicio) throws SQLException {
+        ps.setInt(inicio + 0, realista.getNivelRealismo());
+        ps.setString(inicio + 1, realista.getTipoReferencia());
+        ps.setInt(inicio + 2, realista.getRecargoRealismo());
+    }
+
+    private void asignarDatosCaricatura(PreparedStatement ps, TatuajeCaricatura caricatura, int inicio) throws SQLException {
+        ps.setBoolean(inicio + 0, caricatura.isDisenoPersonalizado());
+        ps.setString(inicio + 1, caricatura.getEstiloCaricatura());
+        ps.setInt(inicio + 2, caricatura.getRecargoDisenoPersonalizado());
+    }
+
+    private void asignarDatosCoverUp(PreparedStatement ps, TatuajeCoverUp coverUp, int inicio) throws SQLException {
+        ps.setString(inicio + 0, coverUp.getTatuajePorCubrir());
+        ps.setBoolean(inicio + 1, coverUp.isRequiereAclaradoPrevio());
+        ps.setInt(inicio + 2, coverUp.getPrecioAclaradoPrevio());
+        ps.setInt(inicio + 3, coverUp.getNivelDificultadCobertura());
+    }
+
+    private void eliminarSubtipo(Connection conn, String sql, String id) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            ps.executeUpdate();
         }
     }
 
@@ -369,40 +358,13 @@ public class TatuajeDaoImpl implements TatuajeDao {
 
     private void limpiarOtrasTablasSubtipo(Connection conn, Tatuaje tatuaje) throws SQLException {
         if (!(tatuaje instanceof TatuajeRealista)) {
-            try (PreparedStatement ps = conn.prepareStatement(SQL_DELETE_REALISTA)) {
-                ps.setString(1, tatuaje.getIdTatuaje());
-                ps.executeUpdate();
-            }
+            eliminarSubtipo(conn, SQL_DELETE_REALISTA, tatuaje.getIdTatuaje());
         }
         if (!(tatuaje instanceof TatuajeCaricatura)) {
-            try (PreparedStatement ps = conn.prepareStatement(SQL_DELETE_CARICATURA)) {
-                ps.setString(1, tatuaje.getIdTatuaje());
-                ps.executeUpdate();
-            }
+            eliminarSubtipo(conn, SQL_DELETE_CARICATURA, tatuaje.getIdTatuaje());
         }
         if (!(tatuaje instanceof TatuajeCoverUp)) {
-            try (PreparedStatement ps = conn.prepareStatement(SQL_DELETE_COVER_UP)) {
-                ps.setString(1, tatuaje.getIdTatuaje());
-                ps.executeUpdate();
-            }
-        }
-    }
-
-    @Override
-    public boolean actualizarEstado(String idTatuaje, int nuevoEstado) throws PersistenciaException {
-        Connection conn = null;
-        PreparedStatement ps = null;
-
-        try {
-            conn = ConexionBD.obtenerConexion();
-            ps = conn.prepareStatement(SQL_UPDATE_ESTADO);
-            ps.setInt(1, nuevoEstado);
-            ps.setString(2, idTatuaje);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new PersistenciaException("No se pudo actualizar el estado.", e);
-        } finally {
-            ConexionBD.cerrar(ps, conn);
+            eliminarSubtipo(conn, SQL_DELETE_COVER_UP, tatuaje.getIdTatuaje());
         }
     }
 

@@ -2,9 +2,7 @@ package cl.duoc.demo_tattoo.conexion;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 
 public class ConexionBD {
 
@@ -30,7 +28,4 @@ public class ConexionBD {
         }
     }
 
-    public static void cerrar(ResultSet rs, Statement stmt, Connection conn) {
-        cerrar((AutoCloseable) rs, (AutoCloseable) stmt, (AutoCloseable) conn);
-    }
 }

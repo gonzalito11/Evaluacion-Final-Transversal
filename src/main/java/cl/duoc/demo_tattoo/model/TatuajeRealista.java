@@ -112,16 +112,5 @@ public class TatuajeRealista extends Tatuaje {
         return recargoRealismo;
     }
 
-    @Override
-    public String getNombreRecargoEspecifico() {
-        return "Recargo por realismo";
-    }
 
-    @Override
-    public int calcularPrecio() {
-
-        return PRECIO_BASE
-                + calcularRecargosComunes()
-                + calcularRecargoEspecifico();
-    }
 }

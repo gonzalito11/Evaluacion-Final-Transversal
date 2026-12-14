@@ -13,7 +13,5 @@ public interface TatuajeDao {
 
     boolean actualizar(Tatuaje tatuaje) throws PersistenciaException;
 
-    boolean actualizarEstado(String idTatuaje, int nuevoEstado) throws PersistenciaException;
-
     boolean eliminar(String idTatuaje) throws PersistenciaException;
 }

@@ -1,7 +1,5 @@
 package cl.duoc.demo_tattoo.controller;
 
-import cl.duoc.demo_tattoo.dao.ClienteDaoImpl;
-import cl.duoc.demo_tattoo.dao.TatuajeDaoImpl;
 import cl.duoc.demo_tattoo.model.*;
 import cl.duoc.demo_tattoo.repository.*;
 import javafx.beans.property.SimpleStringProperty;
@@ -20,8 +18,13 @@ import java.util.Locale;
 
 public class MainController {
 
-    private final ClienteRepository clientes = new ClienteRepository(new ClienteDaoImpl());
-    private final TatuajeRepository tatuajes = new TatuajeRepository(new TatuajeDaoImpl());
+    private final ClienteRepository clientes;
+    private final TatuajeRepository tatuajes;
+
+    public MainController(ClienteRepository clientes, TatuajeRepository tatuajes) {
+        this.clientes = clientes;
+        this.tatuajes = tatuajes;
+    }
     private final ObservableList<Tatuaje> datosTabla = FXCollections.observableArrayList();
     private final NumberFormat formatoCLP = NumberFormat.getCurrencyInstance(Locale.of("es", "CL"));
 
@@ -232,10 +235,7 @@ public class MainController {
         try {
             Tatuaje preview = construirTatuajeDesdeFormulario(obtenerClienteFormulario());
             int total = preview.calcularPrecio();
-            int recargos = total - preview.getPrecioBase();
-            lblPrecioBase.setText(dinero(preview.getPrecioBase()));
-            lblRecargos.setText(dinero(recargos));
-            lblPrecioFinal.setText(dinero(total));
+            mostrarCotizacion(preview.getPrecioBase(), total);
             setMensaje("Cotización calculada: " + dinero(total));
         } catch (ValidacionException ve) {
             mostrarErrorCampo(ve.campo, ve.getMessage(), ve.foco);
@@ -252,6 +252,9 @@ public class MainController {
 
             boolean guardado;
             if (editado != null) {
+                if (editado.esEstadoFinal()) {
+                    throw new IllegalArgumentException("No se puede editar un tatuaje finalizado o cancelado.");
+                }
                 guardado = tatuajes.actualizar(tatuaje);
             } else {
                 guardado = tatuajes.registrar(tatuaje);
@@ -285,6 +288,7 @@ public class MainController {
             txtSesiones.setText("0");
             dpFecha.setValue(LocalDate.now());
             cmbEstado.getSelectionModel().selectFirst();
+            cmbEstado.setDisable(false);
             cmbRealismo.getSelectionModel().selectFirst();
             cmbReferencia.getSelectionModel().selectFirst();
             cmbEstilo.getSelectionModel().selectFirst();
@@ -315,6 +319,11 @@ public class MainController {
             return;
         }
 
+        if (seleccionado.esEstadoFinal()) {
+            mostrarErrorGeneral("No se puede editar", "El tatuaje está " + seleccionado.getNombreEstado() + ".");
+            return;
+        }
+
         cargando = true;
         try {
             editado = seleccionado;
@@ -329,6 +338,7 @@ public class MainController {
             txtSesiones.setText(String.valueOf(seleccionado.getCantidadSesionesRealizadas()));
             chkOtraSesion.setSelected(seleccionado.isNecesitaOtraSesion());
             cmbEstado.setValue(seleccionado.getNombreEstado());
+            cmbEstado.setDisable(false);
 
             cmbCliente.setValue(seleccionado.getCliente());
             cargarCliente(seleccionado.getCliente());
@@ -377,6 +387,11 @@ public class MainController {
             return;
         }
 
+        if (seleccionado.esEstadoFinal()) {
+            mostrarErrorGeneral("No se puede eliminar", "El tatuaje está " + seleccionado.getNombreEstado() + ".");
+            return;
+        }
+
         Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION);
         confirmacion.setTitle("Eliminar tatuaje");
         confirmacion.setHeaderText("¿Deseas eliminar " + seleccionado.getIdTatuaje() + "?");
@@ -416,10 +431,15 @@ public class MainController {
         }
         int recargoSesiones = parseEnteroSilencioso(txtRecargoSesiones);
 
-        int totalRecargos = recargoColor + recargoTamano + recargoEspecifico + recargoSesiones;
+        int recargosComunes = Tatuaje.calcularRecargosComunes(recargoTamano, recargoColor, recargoSesiones);
+        int total = Tatuaje.calcularPrecio(precioBase, recargosComunes, recargoEspecifico);
+        mostrarCotizacion(precioBase, total);
+    }
+
+    private void mostrarCotizacion(int precioBase, int total) {
         lblPrecioBase.setText(dinero(precioBase));
-        lblRecargos.setText(dinero(totalRecargos));
-        lblPrecioFinal.setText(dinero(precioBase + totalRecargos));
+        lblRecargos.setText(dinero(total - precioBase));
+        lblPrecioFinal.setText(dinero(total));
     }
 
     private int parseEnteroSilencioso(TextField campo) {

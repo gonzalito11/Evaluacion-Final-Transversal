@@ -1,5 +1,10 @@
 package cl.duoc.demo_tattoo;
 
+import cl.duoc.demo_tattoo.controller.MainController;
+import cl.duoc.demo_tattoo.dao.ClienteDaoImpl;
+import cl.duoc.demo_tattoo.dao.TatuajeDaoImpl;
+import cl.duoc.demo_tattoo.repository.ClienteRepository;
+import cl.duoc.demo_tattoo.repository.TatuajeRepository;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
@@ -14,6 +19,11 @@ public class HelloApplication extends Application {
     @Override
     public void start(Stage stage) throws IOException {
         FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("hello-view.fxml"));
+        ClienteRepository clientes = new ClienteRepository(new ClienteDaoImpl());
+        TatuajeRepository tatuajes = new TatuajeRepository(new TatuajeDaoImpl());
+
+        fxmlLoader.setControllerFactory(tipo -> new MainController(clientes, tatuajes));
+
         Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
 
         double ancho = Math.min(980, bounds.getWidth() * 0.9);

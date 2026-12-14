@@ -22,19 +22,14 @@ public class TatuajeRepository {
     }
 
     public boolean registrar(Tatuaje tatuaje) throws PersistenciaException {
+        if (tatuaje.getEstado() != Tatuaje.COTIZADO) {
+            throw new IllegalArgumentException("Un tatuaje nuevo debe comenzar en Cotizado.");
+        }
         return tatuajeDao.insertar(tatuaje);
     }
 
     public boolean actualizar(Tatuaje tatuaje) throws PersistenciaException {
         return tatuajeDao.actualizar(tatuaje);
-    }
-
-    public boolean cambiarEstado(Tatuaje tatuaje, int nuevoEstado) throws PersistenciaException {
-        if (tatuaje == null) {
-            throw new IllegalArgumentException("El tatuaje no puede ser nulo.");
-        }
-        tatuaje.setEstado(nuevoEstado);
-        return tatuajeDao.actualizarEstado(tatuaje.getIdTatuaje(), nuevoEstado);
     }
 
     public boolean eliminar(String idTatuaje) throws PersistenciaException {

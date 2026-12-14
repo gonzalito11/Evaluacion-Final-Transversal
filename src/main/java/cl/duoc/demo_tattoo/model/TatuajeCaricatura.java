@@ -97,24 +97,8 @@ public class TatuajeCaricatura extends Tatuaje {
 
     @Override
     public int calcularRecargoEspecifico() {
-
-        if (disenoPersonalizado) {
-            return recargoDisenoPersonalizado;
-        }
-
-        return 0;
+        return recargoDisenoPersonalizado;
     }
 
-    @Override
-    public String getNombreRecargoEspecifico() {
-        return "Diseño personalizado";
-    }
 
-    @Override
-    public int calcularPrecio() {
-
-        return PRECIO_BASE
-                + calcularRecargosComunes()
-                + calcularRecargoEspecifico();
-    }
 }

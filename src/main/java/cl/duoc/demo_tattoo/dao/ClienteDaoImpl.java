@@ -34,14 +34,9 @@ public class ClienteDaoImpl implements ClienteDao {
     @Override
     public List<Cliente> listarTodos() throws PersistenciaException {
         List<Cliente> lista = new ArrayList<>();
-        Connection conn = null;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-
-        try {
-            conn = ConexionBD.obtenerConexion();
-            ps = conn.prepareStatement(SQL_SELECT_ALL);
-            rs = ps.executeQuery();
+        try (Connection conn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = conn.prepareStatement(SQL_SELECT_ALL);
+             ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 lista.add(mapearCliente(rs));
@@ -49,8 +44,7 @@ public class ClienteDaoImpl implements ClienteDao {
             return lista;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo consultar clientes.", e);
-        } finally {
-            ConexionBD.cerrar(rs, ps, conn);
+
         }
     }
 
@@ -60,12 +54,8 @@ public class ClienteDaoImpl implements ClienteDao {
             throw new IllegalArgumentException("El cliente no puede ser nulo.");
         }
 
-        Connection conn = null;
-        PreparedStatement ps = null;
-
-        try {
-            conn = ConexionBD.obtenerConexion();
-            ps = conn.prepareStatement(SQL_UPSERT_CLIENTE);
+        try (Connection conn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = conn.prepareStatement(SQL_UPSERT_CLIENTE)) {
             ps.setString(1, cliente.getRut());
             ps.setString(2, cliente.getNombre());
             ps.setString(3, cliente.getApellido());
@@ -77,8 +67,7 @@ public class ClienteDaoImpl implements ClienteDao {
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo guardar el cliente.", e);
-        } finally {
-            ConexionBD.cerrar(ps, conn);
+
         }
     }
 
