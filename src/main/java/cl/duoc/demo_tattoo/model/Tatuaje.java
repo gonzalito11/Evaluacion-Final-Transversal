@@ -1,43 +1,64 @@
 package cl.duoc.demo_tattoo.model;
+
 import java.time.LocalDate;
 import java.util.Objects;
 
-public abstract class Tatuaje {
-
-    public static final int VALOR_SESION_ADICIONAL = 10000;
-    public static final int RECARGO_COLOR = 20000;
+public abstract class Tatuaje implements Cotizable {
 
     public static final int COTIZADO = 0;
-    public static final int EN_PROCESO = 1;
-    public static final int FINALIZADO = 2;
-    public static final int CANCELADO = 3;
+    public static final int AGENDADO = 1;
+    public static final int EN_PROCESO = 2;
+    public static final int FINALIZADO = 3;
+    public static final int CANCELADO = 4;
 
     private final String idTatuaje;
+    private Cliente cliente;
     private String descripcion;
     private String zonaCorporal;
     private LocalDate fechaRegistro;
-    private int cantidadDeSesiones;
+
+    private String tamano;
+    private int recargoTamano;
     private boolean conColor;
+    private int recargoColor;
+
+    private int cantidadSesionesEstimadas;
+    private int cantidadSesionesRealizadas;
+    private int recargoSesionesAdicionales;
     private boolean necesitaOtraSesion;
-    private int precioProximaSesion;
+
     private int estado;
 
-    protected Tatuaje(String idTatuaje,
-                      String descripcion,
-                      String zonaCorporal,
-                      LocalDate fechaRegistro,
-                      int cantidadDeSesiones,
-                      boolean conColor,
-                      boolean necesitaOtraSesion,
-                      int precioProximaSesion) {
-        this.idTatuaje = validarTextoNoVacio(idTatuaje, "El ID del tatuaje no puede estar vacío.");
+    protected Tatuaje(String idTatuaje, Cliente cliente,
+                      String descripcion, String zonaCorporal,
+                      LocalDate fechaRegistro, String tamano,
+                      int recargoTamano, boolean conColor,
+                      int recargoColor,
+                      int cantidadSesionesEstimadas,
+                      int cantidadSesionesRealizadas,
+                      int recargoSesionesAdicionales,
+                      boolean necesitaOtraSesion) {
+
+        if (idTatuaje == null || !idTatuaje.trim().matches("[0-9]+")) {
+            throw new IllegalArgumentException(
+                    "El ID del tatuaje debe contener solo números (ejemplo: 101).");
+        }
+
+        this.idTatuaje = idTatuaje.trim();
+
+        setCliente(cliente);
         setDescripcion(descripcion);
         setZonaCorporal(zonaCorporal);
         setFechaRegistro(fechaRegistro);
-        setCantidadDeSesiones(cantidadDeSesiones);
-        this.conColor = conColor;
+        setTamano(tamano);
+        setRecargoTamano(recargoTamano);
+        setConColor(conColor);
+        setRecargoColor(recargoColor);
+        setCantidadSesionesEstimadas(cantidadSesionesEstimadas);
+        setCantidadSesionesRealizadas(cantidadSesionesRealizadas);
+        setRecargoSesionesAdicionales(recargoSesionesAdicionales);
         setNecesitaOtraSesion(necesitaOtraSesion);
-        setPrecioProximaSesion(precioProximaSesion);
+
         this.estado = COTIZADO;
     }
 
@@ -45,12 +66,27 @@ public abstract class Tatuaje {
         return idTatuaje;
     }
 
+    public Cliente getCliente() {
+        return cliente;
+    }
+
+    public void setCliente(Cliente cliente) {
+
+        if (cliente == null) {
+            throw new IllegalArgumentException(
+                    "Debe asociar un cliente al tatuaje.");
+        }
+
+        this.cliente = cliente;
+    }
+
     public String getDescripcion() {
         return descripcion;
     }
 
     public void setDescripcion(String descripcion) {
-        this.descripcion = validarTextoNoVacio(descripcion, "La descripción no puede estar vacía.");
+        this.descripcion = validarTextoNoVacio(
+                descripcion, "Debe ingresar una descripción.");
     }
 
     public String getZonaCorporal() {
@@ -58,7 +94,8 @@ public abstract class Tatuaje {
     }
 
     public void setZonaCorporal(String zonaCorporal) {
-        this.zonaCorporal = validarTextoNoVacio(zonaCorporal, "La zona corporal no puede estar vacía.");
+        this.zonaCorporal = validarTextoNoVacio(
+                zonaCorporal, "Debe ingresar la zona corporal.");
     }
 
     public LocalDate getFechaRegistro() {
@@ -66,21 +103,41 @@ public abstract class Tatuaje {
     }
 
     public void setFechaRegistro(LocalDate fechaRegistro) {
-        if (fechaRegistro == null) {
-            throw new IllegalArgumentException("La fecha de registro no puede ser nula.");
+
+        if (fechaRegistro == null ||
+                fechaRegistro.isAfter(LocalDate.now())) {
+
+            throw new IllegalArgumentException(
+                    "La fecha de registro no puede ser futura ni estar vacía.");
         }
+
         this.fechaRegistro = fechaRegistro;
     }
 
-    public int getCantidadDeSesiones() {
-        return cantidadDeSesiones;
+    public String getTamano() {
+        return tamano;
     }
 
-    public void setCantidadDeSesiones(int cantidadDeSesiones) {
-        if (cantidadDeSesiones <= 0) {
-            throw new IllegalArgumentException("La cantidad de sesiones debe ser mayor que 0.");
+    public void setTamano(String tamano) {
+
+        if (!"Pequeño".equals(tamano) &&
+                !"Mediano".equals(tamano) &&
+                !"Grande".equals(tamano)) {
+
+            throw new IllegalArgumentException(
+                    "Debe seleccionar un tamaño válido.");
         }
-        this.cantidadDeSesiones = cantidadDeSesiones;
+
+        this.tamano = tamano;
+    }
+
+    public int getRecargoTamano() {
+        return recargoTamano;
+    }
+
+    public void setRecargoTamano(int recargoTamano) {
+        this.recargoTamano = validarMonto(
+                recargoTamano, "El recargo por tamaño no puede ser negativo.");
     }
 
     public boolean isConColor() {
@@ -88,7 +145,70 @@ public abstract class Tatuaje {
     }
 
     public void setConColor(boolean conColor) {
+
         this.conColor = conColor;
+
+        if (!conColor) {
+            this.recargoColor = 0;
+        }
+    }
+
+    public int getRecargoColor() {
+        return recargoColor;
+    }
+
+    public void setRecargoColor(int recargoColor) {
+
+        validarMonto(recargoColor,
+                "El recargo por color no puede ser negativo.");
+
+        if (conColor) {
+            this.recargoColor = recargoColor;
+        } else {
+            this.recargoColor = 0;
+        }
+    }
+
+    public int getCantidadSesionesEstimadas() {
+        return cantidadSesionesEstimadas;
+    }
+
+    public void setCantidadSesionesEstimadas(
+            int cantidadSesionesEstimadas) {
+
+        if (cantidadSesionesEstimadas < 1) {
+            throw new IllegalArgumentException(
+                    "Las sesiones estimadas deben ser al menos 1.");
+        }
+
+        this.cantidadSesionesEstimadas = cantidadSesionesEstimadas;
+    }
+
+    public int getCantidadSesionesRealizadas() {
+        return cantidadSesionesRealizadas;
+    }
+
+    public void setCantidadSesionesRealizadas(
+            int cantidadSesionesRealizadas) {
+
+        if (cantidadSesionesRealizadas < 0) {
+            throw new IllegalArgumentException(
+                    "Las sesiones realizadas no pueden ser negativas.");
+        }
+
+        this.cantidadSesionesRealizadas = cantidadSesionesRealizadas;
+    }
+
+    public int getRecargoSesionesAdicionales() {
+        return recargoSesionesAdicionales;
+    }
+
+    public void setRecargoSesionesAdicionales(
+            int recargoSesionesAdicionales) {
+
+        this.recargoSesionesAdicionales = validarMonto(
+                recargoSesionesAdicionales,
+                "El recargo por sesiones no puede ser negativo.");
     }
 
     public boolean isNecesitaOtraSesion() {
@@ -97,102 +217,123 @@ public abstract class Tatuaje {
 
     public void setNecesitaOtraSesion(boolean necesitaOtraSesion) {
         this.necesitaOtraSesion = necesitaOtraSesion;
-        if (!necesitaOtraSesion) {
-            this.precioProximaSesion = 0;
-        }
-    }
-
-    public int getPrecioProximaSesion() {
-        return precioProximaSesion;
-    }
-
-    public void setPrecioProximaSesion(int precioProximaSesion) {
-        if (precioProximaSesion < 0) {
-            throw new IllegalArgumentException("El precio de la próxima sesión no puede ser negativo.");
-        }
-        this.precioProximaSesion = necesitaOtraSesion ? precioProximaSesion : 0;
     }
 
     public String getTextoProximaSesion() {
-        if (!necesitaOtraSesion) {
-            return "No requiere";
+
+        if (necesitaOtraSesion) {
+            return "Sí";
         }
-        return "Sí ($" + precioProximaSesion + ")";
+
+        return "No";
     }
 
     public int getEstado() {
         return estado;
     }
 
+    public void setEstado(int estado) {
+
+        if (estado < COTIZADO || estado > CANCELADO) {
+            throw new IllegalArgumentException(
+                    "El estado seleccionado no es válido.");
+        }
+
+        if (esEstadoFinal() && this.estado != estado) {
+            throw new IllegalArgumentException(
+                    "No se puede cambiar un estado terminal.");
+        }
+
+        this.estado = estado;
+    }
+
     public boolean esEstadoFinal() {
-        return this.estado == FINALIZADO || this.estado == CANCELADO;
-    }
-
-    public void setEstado(int nuevoEstado) {
-        if (nuevoEstado != COTIZADO &&
-                nuevoEstado != EN_PROCESO &&
-                nuevoEstado != FINALIZADO &&
-                nuevoEstado != CANCELADO) {
-            throw new IllegalArgumentException("Estado de tatuaje no válido: " + nuevoEstado);
-        }
-        if (esEstadoFinal() && this.estado != nuevoEstado) {
-            throw new IllegalStateException("El tatuaje ya está en un estado final y no puede modificarse.");
-        }
-        this.estado = nuevoEstado;
-    }
-
-    protected int calcularRecargoSesionesAdicionales() {
-        int sesionesAdicionales = Math.max(0, getCantidadDeSesiones() - 1);
-        return sesionesAdicionales * VALOR_SESION_ADICIONAL;
+        return estado == FINALIZADO || estado == CANCELADO;
     }
 
     public String getNombreEstado() {
-        return switch (this.estado) {
-            case COTIZADO -> "COTIZADO";
-            case EN_PROCESO -> "EN_PROCESO";
-            case FINALIZADO -> "FINALIZADO";
-            case CANCELADO -> "CANCELADO";
-            default -> "DESCONOCIDO";
-        };
+
+        switch (estado) {
+
+            case COTIZADO:
+                return "Cotizado";
+
+            case AGENDADO:
+                return "Agendado";
+
+            case EN_PROCESO:
+                return "En proceso";
+
+            case FINALIZADO:
+                return "Finalizado";
+
+            case CANCELADO:
+                return "Cancelado";
+
+            default:
+                return "Desconocido";
+        }
     }
 
-    protected int calcularRecargoColor() {
-        return conColor ? RECARGO_COLOR : 0;
+    public int calcularRecargosComunes() {
+
+        return recargoTamano
+                + recargoColor
+                + recargoSesionesAdicionales;
     }
 
+    public abstract int getPrecioBase();
+
+    public abstract String getTipoTatuaje();
+
+    public abstract int calcularRecargoEspecifico();
+
+    public abstract String getNombreRecargoEspecifico();
+
+    @Override
     public abstract int calcularPrecio();
 
-    private String validarTextoNoVacio(String valor, String mensajeError) {
-        if (valor == null || valor.isBlank()) {
-            throw new IllegalArgumentException(mensajeError);
+    protected String validarTextoNoVacio(
+            String texto, String mensaje) {
+
+        if (texto == null || texto.isBlank()) {
+            throw new IllegalArgumentException(mensaje);
         }
-        return valor.trim();
+
+        return texto.trim();
+    }
+
+    protected int validarMonto(int monto, String mensaje) {
+
+        if (monto < 0) {
+            throw new IllegalArgumentException(mensaje);
+        }
+
+        return monto;
     }
 
     @Override
     public String toString() {
-        return getClass().getSimpleName() + "{" +
-                "idTatuaje='" + idTatuaje + '\'' +
-                ", descripcion='" + descripcion + '\'' +
-                ", zonaCorporal='" + zonaCorporal + '\'' +
-                ", fechaRegistro=" + fechaRegistro +
-                ", cantidadDeSesiones=" + cantidadDeSesiones +
-                ", conColor=" + conColor +
-                ", necesitaOtraSesion=" + necesitaOtraSesion +
-                ", precioProximaSesion=" + precioProximaSesion +
-                ", estado=" + estado +
-                '}';
+
+        return idTatuaje + " - "
+                + getTipoTatuaje() + " - "
+                + cliente.getNombreCompleto();
     }
 
     @Override
-    public boolean equals(Object o) {
-        if (this == o) {
+    public boolean equals(Object objeto) {
+
+        if (this == objeto) {
             return true;
         }
-        if (!(o instanceof Tatuaje otro)) {
+
+        if (!(objeto instanceof Tatuaje)) {
             return false;
         }
-        return Objects.equals(idTatuaje, otro.idTatuaje);
+
+        Tatuaje tatuaje = (Tatuaje) objeto;
+
+        return idTatuaje.equals(tatuaje.getIdTatuaje());
     }
 
     @Override

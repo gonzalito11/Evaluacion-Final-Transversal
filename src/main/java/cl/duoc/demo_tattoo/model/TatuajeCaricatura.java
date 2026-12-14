@@ -5,46 +5,116 @@ import java.time.LocalDate;
 public class TatuajeCaricatura extends Tatuaje {
 
     public static final int PRECIO_BASE = 30000;
-    public static final int INCREMENTO_DETALLE = 10000;
 
-    private int nivelDetalle;
+    private boolean disenoPersonalizado;
+    private String estiloCaricatura;
+    private int recargoDisenoPersonalizado;
 
-    public TatuajeCaricatura(String idTatuaje,
-                             String descripcion,
-                             String zonaCorporal,
-                             LocalDate fechaRegistro,
-                             int cantidadDeSesiones,
-                             boolean conColor,
-                             boolean necesitaOtraSesion,
-                             int precioProximaSesion,
-                             int nivelDetalle) {
-        super(idTatuaje, descripcion, zonaCorporal, fechaRegistro, cantidadDeSesiones,
-                conColor, necesitaOtraSesion, precioProximaSesion);
-        setNivelDetalle(nivelDetalle);
+    public TatuajeCaricatura(
+            String idTatuaje, Cliente cliente,
+            String descripcion, String zonaCorporal,
+            LocalDate fechaRegistro, String tamano,
+            int recargoTamano, boolean conColor,
+            int recargoColor,
+            int cantidadSesionesEstimadas,
+            int cantidadSesionesRealizadas,
+            int recargoSesionesAdicionales,
+            boolean necesitaOtraSesion,
+            boolean disenoPersonalizado,
+            String estiloCaricatura,
+            int recargoDisenoPersonalizado) {
+
+        super(idTatuaje, cliente, descripcion,
+                zonaCorporal, fechaRegistro, tamano,
+                recargoTamano, conColor, recargoColor,
+                cantidadSesionesEstimadas,
+                cantidadSesionesRealizadas,
+                recargoSesionesAdicionales,
+                necesitaOtraSesion);
+
+        setDisenoPersonalizado(disenoPersonalizado);
+        setEstiloCaricatura(estiloCaricatura);
+        setRecargoDisenoPersonalizado(recargoDisenoPersonalizado);
     }
 
-    public int getNivelDetalle() {
-        return nivelDetalle;
+    public boolean isDisenoPersonalizado() {
+        return disenoPersonalizado;
     }
 
-    public void setNivelDetalle(int nivelDetalle) {
-        if (nivelDetalle < 1 || nivelDetalle > 3) {
-            throw new IllegalArgumentException("El nivel de detalle debe estar entre 1 y 3.");
+    public void setDisenoPersonalizado(boolean disenoPersonalizado) {
+
+        this.disenoPersonalizado = disenoPersonalizado;
+
+        if (!disenoPersonalizado) {
+            this.recargoDisenoPersonalizado = 0;
         }
-        this.nivelDetalle = nivelDetalle;
+    }
+
+    public String getEstiloCaricatura() {
+        return estiloCaricatura;
+    }
+
+    public void setEstiloCaricatura(String estiloCaricatura) {
+
+        if (!"Anime".equals(estiloCaricatura) &&
+                !"Cartoon".equals(estiloCaricatura) &&
+                !"Cómic".equals(estiloCaricatura)) {
+
+            throw new IllegalArgumentException(
+                    "Debe seleccionar un estilo de caricatura válido.");
+        }
+
+        this.estiloCaricatura = estiloCaricatura;
+    }
+
+    public int getRecargoDisenoPersonalizado() {
+        return recargoDisenoPersonalizado;
+    }
+
+    public void setRecargoDisenoPersonalizado(
+            int recargoDisenoPersonalizado) {
+
+        validarMonto(recargoDisenoPersonalizado,
+                "El recargo por diseño no puede ser negativo.");
+
+        if (disenoPersonalizado) {
+            this.recargoDisenoPersonalizado =
+                    recargoDisenoPersonalizado;
+        } else {
+            this.recargoDisenoPersonalizado = 0;
+        }
+    }
+
+    @Override
+    public int getPrecioBase() {
+        return PRECIO_BASE;
+    }
+
+    @Override
+    public String getTipoTatuaje() {
+        return "Caricatura";
+    }
+
+    @Override
+    public int calcularRecargoEspecifico() {
+
+        if (disenoPersonalizado) {
+            return recargoDisenoPersonalizado;
+        }
+
+        return 0;
+    }
+
+    @Override
+    public String getNombreRecargoEspecifico() {
+        return "Diseño personalizado";
     }
 
     @Override
     public int calcularPrecio() {
-        int precioBaseConDetalle = PRECIO_BASE + ((nivelDetalle - 1) * INCREMENTO_DETALLE);
-        return precioBaseConDetalle + calcularRecargoColor() + calcularRecargoSesionesAdicionales();
-    }
 
-    @Override
-    public String toString() {
-        return super.toString() + " -> TatuajeCaricatura{" +
-                "nivelDetalle=" + nivelDetalle +
-                ", precio=" + calcularPrecio() +
-                '}';
+        return PRECIO_BASE
+                + calcularRecargosComunes()
+                + calcularRecargoEspecifico();
     }
 }
