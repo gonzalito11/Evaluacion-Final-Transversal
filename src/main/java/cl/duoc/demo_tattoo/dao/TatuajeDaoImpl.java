@@ -120,7 +120,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
             """;
 
     @Override
-    public List<Tatuaje> listarTodos() throws SQLException {
+    public List<Tatuaje> listarTodos() throws PersistenciaException {
         List<Tatuaje> lista = new ArrayList<>();
         Connection conn = null;
         PreparedStatement ps = null;
@@ -135,19 +135,20 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 lista.add(mapearTatuaje(rs));
             }
             return lista;
+        } catch (SQLException e) {
+            throw new PersistenciaException("No se pudo consultar tatuajes.", e);
         } finally {
             ConexionBD.cerrar(rs, ps, conn);
         }
     }
 
     @Override
-    public boolean insertar(Tatuaje tatuaje, int idCliente) throws SQLException {
+    public boolean insertar(Tatuaje tatuaje) throws PersistenciaException {
         if (tatuaje == null || tatuaje.getCliente() == null) {
             throw new IllegalArgumentException("El tatuaje y su cliente son obligatorios.");
         }
 
         Connection conn = null;
-        PreparedStatement psCliente = null;
         PreparedStatement psTatuaje = null;
         PreparedStatement psSubtipo = null;
 
@@ -156,15 +157,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
             conn.setAutoCommit(false);
 
             Cliente cliente = tatuaje.getCliente();
-            psCliente = conn.prepareStatement(SQL_UPSERT_CLIENTE);
-            psCliente.setString(1, cliente.getRut());
-            psCliente.setString(2, cliente.getNombre());
-            psCliente.setString(3, cliente.getApellido());
-            psCliente.setString(4, cliente.getNombreCompleto());
-            psCliente.setString(5, cliente.getTelefono());
-            psCliente.setString(6, cliente.getCorreo());
-            psCliente.setDate(7, Date.valueOf(cliente.getFechaRegistro()));
-            psCliente.executeUpdate();
+            guardarCliente(conn, cliente);
 
             psTatuaje = conn.prepareStatement(SQL_INSERT_TATUAJE);
             psTatuaje.setString(1, tatuaje.getIdTatuaje());
@@ -223,7 +216,13 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 } catch (SQLException ignored) {
                 }
             }
-            throw e;
+            if (e.getErrorCode() == 1062) {
+                throw new PersistenciaException(
+                        "Ya existe un registro con un identificador duplicado. "
+                                + "Verifica el ID del tatuaje " + tatuaje.getIdTatuaje() + ".", e);
+            }
+            throw new PersistenciaException(
+                    "No se pudo registrar el tatuaje: " + e.getMessage(), e);
         } finally {
             if (conn != null) {
                 try {
@@ -231,18 +230,17 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 } catch (SQLException ignored) {
                 }
             }
-            ConexionBD.cerrar(psSubtipo, psTatuaje, psCliente, conn);
+            ConexionBD.cerrar(psSubtipo, psTatuaje, conn);
         }
     }
 
     @Override
-    public boolean actualizar(Tatuaje tatuaje, int idCliente) throws SQLException {
+    public boolean actualizar(Tatuaje tatuaje) throws PersistenciaException {
         if (tatuaje == null || tatuaje.getCliente() == null) {
             throw new IllegalArgumentException("El tatuaje y su cliente son obligatorios.");
         }
 
         Connection conn = null;
-        PreparedStatement psCliente = null;
         PreparedStatement psTatuaje = null;
         PreparedStatement psSubtipo = null;
 
@@ -251,15 +249,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
             conn.setAutoCommit(false);
 
             Cliente cliente = tatuaje.getCliente();
-            psCliente = conn.prepareStatement(SQL_UPSERT_CLIENTE);
-            psCliente.setString(1, cliente.getRut());
-            psCliente.setString(2, cliente.getNombre());
-            psCliente.setString(3, cliente.getApellido());
-            psCliente.setString(4, cliente.getNombreCompleto());
-            psCliente.setString(5, cliente.getTelefono());
-            psCliente.setString(6, cliente.getCorreo());
-            psCliente.setDate(7, Date.valueOf(cliente.getFechaRegistro()));
-            psCliente.executeUpdate();
+            guardarCliente(conn, cliente);
 
             psTatuaje = conn.prepareStatement(SQL_UPDATE_TATUAJE);
             psTatuaje.setString(1, cliente.getRut());
@@ -352,7 +342,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 } catch (SQLException ignored) {
                 }
             }
-            throw e;
+            throw new PersistenciaException("No se pudo actualizar el tatuaje.", e);
         } finally {
             if (conn != null) {
                 try {
@@ -360,7 +350,20 @@ public class TatuajeDaoImpl implements TatuajeDao {
                 } catch (SQLException ignored) {
                 }
             }
-            ConexionBD.cerrar(psSubtipo, psTatuaje, psCliente, conn);
+            ConexionBD.cerrar(psSubtipo, psTatuaje, conn);
+        }
+    }
+
+    private void guardarCliente(Connection conn, Cliente cliente) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(SQL_UPSERT_CLIENTE)) {
+            ps.setString(1, cliente.getRut());
+            ps.setString(2, cliente.getNombre());
+            ps.setString(3, cliente.getApellido());
+            ps.setString(4, cliente.getNombreCompleto());
+            ps.setString(5, cliente.getTelefono());
+            ps.setString(6, cliente.getCorreo());
+            ps.setDate(7, Date.valueOf(cliente.getFechaRegistro()));
+            ps.executeUpdate();
         }
     }
 
@@ -386,7 +389,7 @@ public class TatuajeDaoImpl implements TatuajeDao {
     }
 
     @Override
-    public boolean actualizarEstado(String idTatuaje, int nuevoEstado) throws SQLException {
+    public boolean actualizarEstado(String idTatuaje, int nuevoEstado) throws PersistenciaException {
         Connection conn = null;
         PreparedStatement ps = null;
 
@@ -396,23 +399,29 @@ public class TatuajeDaoImpl implements TatuajeDao {
             ps.setInt(1, nuevoEstado);
             ps.setString(2, idTatuaje);
             return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new PersistenciaException("No se pudo actualizar el estado.", e);
         } finally {
             ConexionBD.cerrar(ps, conn);
         }
     }
 
     @Override
-    public boolean eliminar(String idTatuaje) throws SQLException {
-        Connection conn = null;
-        PreparedStatement ps = null;
-
-        try {
-            conn = ConexionBD.obtenerConexion();
-            ps = conn.prepareStatement(SQL_DELETE_TATUAJE);
-            ps.setString(1, idTatuaje);
-            return ps.executeUpdate() > 0;
-        } finally {
-            ConexionBD.cerrar(ps, conn);
+    public boolean eliminar(String idTatuaje) throws PersistenciaException {
+        try (Connection conn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = conn.prepareStatement(SQL_DELETE_TATUAJE)) {
+            conn.setAutoCommit(false);
+            try {
+                ps.setString(1, idTatuaje);
+                boolean eliminado = ps.executeUpdate() > 0;
+                conn.commit();
+                return eliminado;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new PersistenciaException("No se pudo eliminar el tatuaje.", e);
         }
     }
 

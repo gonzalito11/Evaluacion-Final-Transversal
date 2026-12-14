@@ -32,7 +32,7 @@ public class ClienteDaoImpl implements ClienteDao {
             """;
 
     @Override
-    public List<Cliente> listarTodos() throws SQLException {
+    public List<Cliente> listarTodos() throws PersistenciaException {
         List<Cliente> lista = new ArrayList<>();
         Connection conn = null;
         PreparedStatement ps = null;
@@ -47,13 +47,15 @@ public class ClienteDaoImpl implements ClienteDao {
                 lista.add(mapearCliente(rs));
             }
             return lista;
+        } catch (SQLException e) {
+            throw new PersistenciaException("No se pudo consultar clientes.", e);
         } finally {
             ConexionBD.cerrar(rs, ps, conn);
         }
     }
 
     @Override
-    public boolean insertar(Cliente cliente) throws SQLException {
+    public boolean insertar(Cliente cliente) throws PersistenciaException {
         if (cliente == null) {
             throw new IllegalArgumentException("El cliente no puede ser nulo.");
         }
@@ -73,6 +75,8 @@ public class ClienteDaoImpl implements ClienteDao {
             ps.setDate(7, Date.valueOf(cliente.getFechaRegistro()));
 
             return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new PersistenciaException("No se pudo guardar el cliente.", e);
         } finally {
             ConexionBD.cerrar(ps, conn);
         }

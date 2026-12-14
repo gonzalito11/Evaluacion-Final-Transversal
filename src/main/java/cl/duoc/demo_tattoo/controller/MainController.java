@@ -1,6 +1,5 @@
 package cl.duoc.demo_tattoo.controller;
 
-import cl.duoc.demo_tattoo.conexion.ConexionBD;
 import cl.duoc.demo_tattoo.dao.ClienteDaoImpl;
 import cl.duoc.demo_tattoo.dao.TatuajeDaoImpl;
 import cl.duoc.demo_tattoo.model.*;
@@ -12,10 +11,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import cl.duoc.demo_tattoo.dao.PersistenciaException;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,8 +20,7 @@ import java.util.Locale;
 
 public class MainController {
 
-    private final ClienteDaoImpl clienteDao = new ClienteDaoImpl();
-    private final ClienteRepository clientes = new ClienteRepository(clienteDao);
+    private final ClienteRepository clientes = new ClienteRepository(new ClienteDaoImpl());
     private final TatuajeRepository tatuajes = new TatuajeRepository(new TatuajeDaoImpl());
     private final ObservableList<Tatuaje> datosTabla = FXCollections.observableArrayList();
     private final NumberFormat formatoCLP = NumberFormat.getCurrencyInstance(Locale.of("es", "CL"));
@@ -79,30 +74,27 @@ public class MainController {
     }
 
     private void cargarClientesEnCombo() {
-        if (cmbCliente == null) {
-            return;
-        }
         try {
             cmbCliente.setItems(FXCollections.observableArrayList(clientes.obtenerTodos()));
-        } catch (Exception e) {
-            setMensaje("Aviso al cargar clientes: " + e.getMessage());
+        } catch (PersistenciaException e) {
+            mostrarErrorGeneral("Error al cargar clientes", e.getMessage());
         }
     }
 
     private void configurarTabla() {
         colId.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getIdTatuaje()));
         colRut.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getCliente() != null ? c.getValue().getCliente().getRut() : ""
+                c.getValue().getCliente().getRut()
         ));
         colCliente.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getCliente() != null ? c.getValue().getCliente().getNombreCompleto() : ""
+                c.getValue().getCliente().getNombreCompleto()
         ));
         colTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTipoTatuaje()));
         colDescripcion.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getDescripcion() != null ? c.getValue().getDescripcion() : ""
+                c.getValue().getDescripcion()
         ));
         colZona.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getZonaCorporal() != null ? c.getValue().getZonaCorporal() : ""
+                c.getValue().getZonaCorporal()
         ));
         colSesionesRealizadas.setCellValueFactory(c -> new SimpleStringProperty(
                 String.valueOf(c.getValue().getCantidadSesionesRealizadas())
@@ -139,9 +131,6 @@ public class MainController {
     }
 
     private int calcularSesionesPendientes(Tatuaje tatuaje) {
-        if (tatuaje == null) {
-            return 0;
-        }
         return Math.max(0, tatuaje.getCantidadSesionesEstimadas() - tatuaje.getCantidadSesionesRealizadas());
     }
 
@@ -176,16 +165,17 @@ public class MainController {
                 invalidarCotizacion();
             }
         });
-        chkPersonalizado.selectedProperty().addListener((o, a, b) -> {
-            if (!cargando) {
-                invalidarCotizacion();
-            }
-        });
-        chkAclarado.selectedProperty().addListener((o, a, b) -> {
-            if (!cargando) {
-                invalidarCotizacion();
-            }
-        });
+        for (CheckBox opcion : List.of(chkPersonalizado, chkAclarado)) {
+            opcion.selectedProperty().addListener((o, a, b) -> {
+                if (!cargando) invalidarCotizacion();
+            });
+        }
+        for (TextField campo : List.of(txtRecargoColor, txtRecargoTamano,
+                txtRecargoEspecifico, txtRecargoSesiones)) {
+            campo.textProperty().addListener((o, a, b) -> {
+                if (!cargando) invalidarCotizacion();
+            });
+        }
     }
 
     @FXML
@@ -197,7 +187,7 @@ public class MainController {
         txtTelefono.clear();
         txtCorreo.clear();
         txtRut.requestFocus();
-        setMensaje("Ingresa los datos del nuevo cliente.");
+        setMensaje("Ingresa los datos del nuevo cliente.", "aviso-info");
     }
 
     private void cargarCliente(Cliente cliente) {
@@ -220,10 +210,6 @@ public class MainController {
         configurarPanel(panelCaricatura, esCaricatura);
         configurarPanel(panelCoverUp, esCoverUp);
 
-        int precioBase = esCaricatura
-                ? TatuajeCaricatura.PRECIO_BASE
-                : (esCoverUp ? TatuajeCoverUp.PRECIO_BASE_COVER : TatuajeRealista.PRECIO_BASE);
-        lblPrecioBase.setText(dinero(precioBase));
 
         if (esCaricatura) {
             lblEspecifico.setText("Recargo por diseño personalizado ($)");
@@ -236,25 +222,24 @@ public class MainController {
     }
 
     private void configurarPanel(VBox panel, boolean visible) {
-        if (panel != null) {
-            panel.setVisible(visible);
-            panel.setManaged(visible);
-            panel.setDisable(!visible);
-        }
+        panel.setVisible(visible);
+        panel.setManaged(visible);
+        panel.setDisable(!visible);
     }
 
     @FXML
     private void cotizar() {
         try {
             Tatuaje preview = construirTatuajeDesdeFormulario(obtenerClienteFormulario());
-            int recargos = preview.calcularRecargosComunes() + preview.calcularRecargoEspecifico();
+            int total = preview.calcularPrecio();
+            int recargos = total - preview.getPrecioBase();
             lblPrecioBase.setText(dinero(preview.getPrecioBase()));
             lblRecargos.setText(dinero(recargos));
-            lblPrecioFinal.setText(dinero(preview.calcularPrecio()));
-            setMensaje("Cotización calculada: " + dinero(preview.calcularPrecio()));
+            lblPrecioFinal.setText(dinero(total));
+            setMensaje("Cotización calculada: " + dinero(total));
         } catch (ValidacionException ve) {
             mostrarErrorCampo(ve.campo, ve.getMessage(), ve.foco);
-        } catch (Exception e) {
+        } catch (IllegalArgumentException e) {
             mostrarErrorGeneral("Error al cotizar", e.getMessage());
         }
     }
@@ -265,27 +250,23 @@ public class MainController {
             Cliente cliente = obtenerClienteFormulario();
             Tatuaje tatuaje = construirTatuajeDesdeFormulario(cliente);
 
+            boolean guardado;
             if (editado != null) {
-                boolean actualizado = tatuajes.actualizar(tatuaje, 0);
-                if (!actualizado) {
-                    throw new SQLException("No se encontró el tatuaje #" + tatuaje.getIdTatuaje() + " para actualizar.");
-                }
-                setMensaje("Tatuaje #" + tatuaje.getIdTatuaje() + " actualizado para el RUT " + cliente.getRut() + ".");
+                guardado = tatuajes.actualizar(tatuaje);
             } else {
-                boolean insertado = tatuajes.registrar(tatuaje, 0);
-                if (!insertado) {
-                    throw new SQLException("No se insertó el registro en la tabla tatuaje.");
-                }
-                setMensaje("Guardado en cliente, tatuaje y subtipo para RUT " + cliente.getRut() + ".");
+                guardado = tatuajes.registrar(tatuaje);
             }
+            if (!guardado) {
+                throw new PersistenciaException("No se pudo guardar el tatuaje " + tatuaje.getIdTatuaje());
+            }
+            setMensaje("Tatuaje " + tatuaje.getIdTatuaje() + " guardado correctamente.");
 
             cargarClientesEnCombo();
             limpiar();
             refrescar();
         } catch (ValidacionException ve) {
             mostrarErrorCampo(ve.campo, ve.getMessage(), ve.foco);
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (PersistenciaException | IllegalArgumentException e) {
             mostrarErrorGeneral("No se pudo guardar", e.getMessage());
         }
     }
@@ -295,9 +276,7 @@ public class MainController {
         cargando = true;
         try {
             editado = null;
-            if (btnRegistrar != null) {
-                btnRegistrar.setText("✓ Registrar");
-            }
+            btnRegistrar.setText("✓ Registrar");
             txtId.clear();
             txtId.setDisable(false);
             txtDescripcion.clear();
@@ -305,11 +284,11 @@ public class MainController {
             txtEstimadas.setText("1");
             txtSesiones.setText("0");
             dpFecha.setValue(LocalDate.now());
-            if (!cmbEstado.getItems().isEmpty()) cmbEstado.getSelectionModel().selectFirst();
-            if (!cmbRealismo.getItems().isEmpty()) cmbRealismo.getSelectionModel().selectFirst();
-            if (!cmbReferencia.getItems().isEmpty()) cmbReferencia.getSelectionModel().selectFirst();
-            if (!cmbEstilo.getItems().isEmpty()) cmbEstilo.getSelectionModel().selectFirst();
-            if (!cmbDificultad.getItems().isEmpty()) cmbDificultad.getSelectionModel().selectFirst();
+            cmbEstado.getSelectionModel().selectFirst();
+            cmbRealismo.getSelectionModel().selectFirst();
+            cmbReferencia.getSelectionModel().selectFirst();
+            cmbEstilo.getSelectionModel().selectFirst();
+            cmbDificultad.getSelectionModel().selectFirst();
             chkOtraSesion.setSelected(false);
             chkColor.setSelected(false);
             chkPersonalizado.setSelected(false);
@@ -320,8 +299,8 @@ public class MainController {
             txtRecargoTamano.setText("0");
             txtRecargoEspecifico.setText("0");
             txtRecargoSesiones.setText("0");
-            if (btnRealista != null) tipos.selectToggle(btnRealista);
-            if (btnPequeno != null) tamanos.selectToggle(btnPequeno);
+            tipos.selectToggle(btnRealista);
+            tamanos.selectToggle(btnPequeno);
         } finally {
             cargando = false;
         }
@@ -339,9 +318,7 @@ public class MainController {
         cargando = true;
         try {
             editado = seleccionado;
-            if (btnRegistrar != null) {
-                btnRegistrar.setText("✓ Guardar cambios");
-            }
+            btnRegistrar.setText("✓ Guardar cambios");
 
             txtId.setText(seleccionado.getIdTatuaje());
             txtId.setDisable(true);
@@ -353,10 +330,8 @@ public class MainController {
             chkOtraSesion.setSelected(seleccionado.isNecesitaOtraSesion());
             cmbEstado.setValue(seleccionado.getNombreEstado());
 
-            if (seleccionado.getCliente() != null) {
-                cmbCliente.setValue(seleccionado.getCliente());
-                cargarCliente(seleccionado.getCliente());
-            }
+            cmbCliente.setValue(seleccionado.getCliente());
+            cargarCliente(seleccionado.getCliente());
 
             switch (seleccionado.getTamano()) {
                 case "Mediano" -> tamanos.selectToggle(btnMediano);
@@ -374,41 +349,52 @@ public class MainController {
                 tipos.selectToggle(btnCaricatura);
                 cmbEstilo.setValue(caricatura.getEstiloCaricatura());
                 chkPersonalizado.setSelected(caricatura.isDisenoPersonalizado());
-                txtRecargoEspecifico.setText(String.valueOf(caricatura.getRecargoDisenoPersonalizado()));
             } else if (seleccionado instanceof TatuajeCoverUp coverUp) {
                 tipos.selectToggle(btnCoverUp);
                 txtTatuajeAnterior.setText(coverUp.getTatuajePorCubrir());
                 chkAclarado.setSelected(coverUp.isRequiereAclaradoPrevio());
                 cmbDificultad.setValue(coverUp.getNombreDificultadCobertura());
-                txtRecargoEspecifico.setText(String.valueOf(coverUp.getPrecioAclaradoPrevio()));
             } else if (seleccionado instanceof TatuajeRealista realista) {
                 tipos.selectToggle(btnRealista);
                 cmbRealismo.setValue(realista.getNombreNivelRealismo());
                 cmbReferencia.setValue(realista.getTipoReferencia());
-                txtRecargoEspecifico.setText(String.valueOf(realista.getRecargoRealismo()));
             }
+            txtRecargoEspecifico.setText(String.valueOf(seleccionado.calcularRecargoEspecifico()));
         } finally {
             cargando = false;
         }
 
         actualizarTipo();
         txtSesiones.requestFocus();
-        setMensaje("Editando tatuaje #" + seleccionado.getIdTatuaje() + ". Modifica los campos y haz clic en Guardar cambios.");
+        setMensaje("Editando tatuaje #" + seleccionado.getIdTatuaje() + ". Modifica los campos y haz clic en Guardar cambios.", "aviso-info");
     }
 
     @FXML
     private void eliminar() {
         Tatuaje seleccionado = tablaTatuajes.getSelectionModel().getSelectedItem();
         if (seleccionado == null) {
-            mostrarErrorCampo("Tabla de tatuajes", "Selecciona un tatuaje de la tabla para eliminar.", tablaTatuajes);
+            mostrarErrorCampo("Tabla de tatuajes", "Selecciona un tatuaje para eliminar.", tablaTatuajes);
             return;
         }
+
+        Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmacion.setTitle("Eliminar tatuaje");
+        confirmacion.setHeaderText("¿Deseas eliminar " + seleccionado.getIdTatuaje() + "?");
+        if (confirmacion.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+            return;
+        }
+
         try {
-            tatuajes.eliminar(seleccionado.getIdTatuaje());
-            limpiar();
-            refrescar();
-            setMensaje("Tatuaje #" + seleccionado.getIdTatuaje() + " eliminado.");
-        } catch (Exception e) {
+            if (!tatuajes.eliminar(seleccionado.getIdTatuaje())) {
+                throw new PersistenciaException("No se encontró el tatuaje para eliminar.");
+            }
+            if (editado != null && editado.getIdTatuaje().equals(seleccionado.getIdTatuaje())) {
+                limpiar();
+            }
+            if (refrescar()) {
+                setMensaje("Tatuaje " + seleccionado.getIdTatuaje() + " eliminado correctamente.");
+            }
+        } catch (PersistenciaException e) {
             mostrarErrorGeneral("Error al eliminar", e.getMessage());
         }
     }
@@ -423,7 +409,11 @@ public class MainController {
 
         int recargoColor = chkColor.isSelected() ? parseEnteroSilencioso(txtRecargoColor) : 0;
         int recargoTamano = parseEnteroSilencioso(txtRecargoTamano);
-        int recargoEspecifico = parseEnteroSilencioso(txtRecargoEspecifico);
+        int recargoEspecifico = 0;
+        if ((!esCaricatura && !esCoverUp) || (esCaricatura && chkPersonalizado.isSelected())
+                || (esCoverUp && chkAclarado.isSelected())) {
+            recargoEspecifico = parseEnteroSilencioso(txtRecargoEspecifico);
+        }
         int recargoSesiones = parseEnteroSilencioso(txtRecargoSesiones);
 
         int totalRecargos = recargoColor + recargoTamano + recargoEspecifico + recargoSesiones;
@@ -433,9 +423,6 @@ public class MainController {
     }
 
     private int parseEnteroSilencioso(TextField campo) {
-        if (campo == null || campo.getText() == null || campo.getText().isBlank()) {
-            return 0;
-        }
         try {
             return Integer.parseInt(campo.getText().trim());
         } catch (NumberFormatException e) {
@@ -458,35 +445,6 @@ public class MainController {
             return new Cliente(rut, nombre, apellido, telefono, correo, fechaCli);
         } catch (IllegalArgumentException e) {
             throw new ValidacionException("Datos del cliente", e.getMessage(), txtRut);
-        }
-    }
-
-    private int asegurarClienteEnBd(Cliente cliente) throws SQLException {
-        Integer idExistente = buscarIdClientePorRut(cliente.getRut());
-        if (idExistente != null) {
-            return idExistente;
-        }
-        clientes.registrar(cliente);
-        Integer idNuevo = buscarIdClientePorRut(cliente.getRut());
-        if (idNuevo == null) {
-            throw new SQLException("No se pudo recuperar el ID del cliente registrado.");
-        }
-        return idNuevo;
-    }
-
-    private Integer buscarIdClientePorRut(String rutNormalizado) throws SQLException {
-        String sql = "SELECT id_cliente FROM cliente WHERE rut_o_codigo = ?";
-        Connection conn = null;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-        try {
-            conn = ConexionBD.obtenerConexion();
-            ps = conn.prepareStatement(sql);
-            ps.setString(1, rutNormalizado);
-            rs = ps.executeQuery();
-            return rs.next() ? rs.getInt("id_cliente") : null;
-        } finally {
-            ConexionBD.cerrar(rs, ps, conn);
         }
     }
 
@@ -568,7 +526,7 @@ public class MainController {
     }
 
     private String requerirTexto(TextField campo, String nombreCampo, String mensajeFaltante) {
-        String valor = (campo != null && campo.getText() != null) ? campo.getText().trim() : "";
+        String valor = campo.getText().trim();
         if (valor.isEmpty()) {
             throw new ValidacionException(nombreCampo, mensajeFaltante, campo);
         }
@@ -576,10 +534,7 @@ public class MainController {
     }
 
     private int parseEnteroCampo(TextField campo, String nombreCampo, int minimoPermitido) {
-        String texto = (campo != null && campo.getText() != null) ? campo.getText().trim() : "";
-        if (texto.isEmpty()) {
-            throw new ValidacionException(nombreCampo, "Falta ingresar un valor en " + nombreCampo + ".", campo);
-        }
+        String texto = requerirTexto(campo, nombreCampo, "Falta ingresar un valor en " + nombreCampo + ".");
         int valor;
         try {
             valor = Integer.parseInt(texto);
@@ -619,47 +574,32 @@ public class MainController {
     }
 
     private void mostrarErrorCampo(String campo, String detalle, Control foco) {
-        String texto = "Revisa [" + campo + "]: " + detalle;
-        setMensaje(texto);
-        if (foco != null) {
-            foco.requestFocus();
-        }
-        Alert alerta = new Alert(Alert.AlertType.WARNING);
-        alerta.setTitle("Dato faltante o inválido");
-        alerta.setHeaderText("Revisa el campo: " + campo);
-        alerta.setContentText(detalle);
-        alerta.showAndWait();
+        foco.requestFocus();
+        mostrarErrorGeneral("Revisa el campo: " + campo, detalle);
     }
 
     private void mostrarErrorGeneral(String titulo, String detalle) {
-        String mensaje = (detalle == null || detalle.isBlank()) ? titulo : (titulo + ": " + detalle);
-        setMensaje(mensaje);
-        Alert alerta = new Alert(Alert.AlertType.ERROR);
-        alerta.setTitle(titulo);
-        alerta.setHeaderText(titulo);
-        alerta.setContentText(detalle != null ? detalle : "Ocurrió un error inesperado.");
-        alerta.showAndWait();
+        setMensaje(titulo + ": " + detalle, "aviso-error");
     }
 
-    private void refrescar() {
+    private boolean refrescar() {
         List<Tatuaje> todos;
         try {
             todos = tatuajes.obtenerTodos();
-        } catch (Exception e) {
-            todos = new ArrayList<>();
-            setMensaje("Error al consultar tatuajes: " + e.getMessage());
+        } catch (PersistenciaException e) {
+            mostrarErrorGeneral("Error al consultar tatuajes", e.getMessage());
+            return false;
         }
 
-        String filtro = txtBuscar.getText() != null ? txtBuscar.getText().trim().toLowerCase() : "";
+        String filtro = txtBuscar.getText().trim().toLowerCase(Locale.ROOT);
         List<Tatuaje> filtrados = new ArrayList<>();
-        int sumaTotal = 0;
+        long sumaTotal = 0;
 
         for (Tatuaje t : todos) {
-            if (t == null) continue;
             boolean coincide = filtro.isEmpty()
-                    || (t.getIdTatuaje() != null && t.getIdTatuaje().toLowerCase().contains(filtro))
-                    || (t.getCliente() != null && t.getCliente().getRut() != null && t.getCliente().getRut().toLowerCase().contains(filtro))
-                    || (t.getCliente() != null && t.getCliente().getNombreCompleto() != null && t.getCliente().getNombreCompleto().toLowerCase().contains(filtro));
+                    || t.getIdTatuaje().toLowerCase(Locale.ROOT).contains(filtro)
+                    || t.getCliente().getRut().toLowerCase(Locale.ROOT).contains(filtro)
+                    || t.getCliente().getNombreCompleto().toLowerCase(Locale.ROOT).contains(filtro);
             if (coincide) {
                 filtrados.add(t);
                 sumaTotal += t.calcularPrecio();
@@ -669,15 +609,20 @@ public class MainController {
         datosTabla.setAll(filtrados);
         lblCantidad.setText(filtrados.size() + (filtrados.size() == 1 ? " registro" : " registros"));
         lblTotal.setText("Total: " + dinero(sumaTotal));
+        return true;
     }
 
-    private String dinero(int monto) {
+    private String dinero(long monto) {
         return formatoCLP.format(monto);
     }
 
     private void setMensaje(String texto) {
-        if (lblMensaje != null) {
-            lblMensaje.setText(texto);
-        }
+        setMensaje(texto, "aviso-exito");
+    }
+
+    private void setMensaje(String texto, String estilo) {
+        lblMensaje.getStyleClass().removeAll("aviso-exito", "aviso-error", "aviso-info");
+        lblMensaje.getStyleClass().add(estilo);
+        lblMensaje.setText(texto);
     }
 }

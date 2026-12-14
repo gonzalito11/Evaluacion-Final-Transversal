@@ -3,7 +3,7 @@ package cl.duoc.demo_tattoo.repository;
 import cl.duoc.demo_tattoo.dao.TatuajeDao;
 import cl.duoc.demo_tattoo.model.Tatuaje;
 
-import java.sql.SQLException;
+import cl.duoc.demo_tattoo.dao.PersistenciaException;
 import java.util.List;
 
 public class TatuajeRepository {
@@ -17,19 +17,19 @@ public class TatuajeRepository {
         this.tatuajeDao = tatuajeDao;
     }
 
-    public List<Tatuaje> obtenerTodos() throws SQLException {
+    public List<Tatuaje> obtenerTodos() throws PersistenciaException {
         return tatuajeDao.listarTodos();
     }
 
-    public boolean registrar(Tatuaje tatuaje, int idCliente) throws SQLException {
-        return tatuajeDao.insertar(tatuaje, idCliente);
+    public boolean registrar(Tatuaje tatuaje) throws PersistenciaException {
+        return tatuajeDao.insertar(tatuaje);
     }
 
-    public boolean actualizar(Tatuaje tatuaje, int idCliente) throws SQLException {
-        return tatuajeDao.actualizar(tatuaje, idCliente);
+    public boolean actualizar(Tatuaje tatuaje) throws PersistenciaException {
+        return tatuajeDao.actualizar(tatuaje);
     }
 
-    public boolean cambiarEstado(Tatuaje tatuaje, int nuevoEstado) throws SQLException {
+    public boolean cambiarEstado(Tatuaje tatuaje, int nuevoEstado) throws PersistenciaException {
         if (tatuaje == null) {
             throw new IllegalArgumentException("El tatuaje no puede ser nulo.");
         }
@@ -37,7 +37,7 @@ public class TatuajeRepository {
         return tatuajeDao.actualizarEstado(tatuaje.getIdTatuaje(), nuevoEstado);
     }
 
-    public boolean eliminar(String idTatuaje) throws SQLException {
+    public boolean eliminar(String idTatuaje) throws PersistenciaException {
         return tatuajeDao.eliminar(idTatuaje);
     }
 }

@@ -196,6 +196,13 @@
                             </HBox>
                             <Label text="Total de cotización"/>
                             <Label fx:id="lblPrecioFinal" styleClass="final-price"/>
+                            <Region VBox.vgrow="ALWAYS"/>
+                            <VBox spacing="8" minHeight="105" alignment="TOP_LEFT">
+                                <Separator/>
+                                <Label text="Avisos del sistema" styleClass="section-title"/>
+                                <Label fx:id="lblMensaje" wrapText="true" maxWidth="Infinity"
+                                       minHeight="-1" styleClass="aviso-info"/>
+                            </VBox>
                         </VBox>
                     </HBox>
 
@@ -233,7 +240,7 @@
                         <Region HBox.hgrow="ALWAYS"/>
                         <Label fx:id="lblTotal" styleClass="accent-text"/>
                     </HBox>
-                    <Label fx:id="lblMensaje" wrapText="true" styleClass="muted"/>
+
 
 
                 </VBox>
